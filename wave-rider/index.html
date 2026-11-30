@@ -104,6 +104,7 @@ button:focus-visible,input:focus-visible{outline:2px solid var(--wave);outline-o
 .sort .srow.right{border-color:var(--good);background:rgba(123,228,149,.08)}
 .sort .srow.wrong{border-color:var(--bad);background:rgba(255,111,138,.08)}
 .sort .fix{margin:0;color:var(--bad);font-weight:700;font-size:.85rem}
+.dym:empty{display:none}
 .opts{display:grid;gap:10px}
 .opt{display:flex;gap:12px;align-items:center;width:100%;min-height:56px;padding:12px 14px;background:var(--surface);color:var(--text);border:1.5px solid var(--line);border-radius:14px;text-align:left;font:500 1rem/1.3 var(--body);cursor:pointer;transition:transform .08s,border-color .15s,background .15s}
 .opt:active:not([disabled]){transform:scale(.985)}
@@ -300,6 +301,22 @@ function fillCheck(item,input){
   if(da===0)return true;
   (item.no||[]).forEach(function(n){var q=lev(x,usSpell(normText(n)));if(q<dn)dn=q;});
   return da<dn;
+}
+/* "Did you mean...?": a wrong answer that is only a few letters away from a right one (and nearer to it than to any near-miss wrong word) is offered back to the pupil instead of being marked wrong. Words of 3 letters or fewer and answers with digits never get this. */
+function fillNear(item,input){
+  var x=usSpell(normText(input));
+  if(x.length<3||/\d/.test(x))return null;
+  if(fillCheck(item,input))return null;
+  var best=null,bd=99,i;
+  for(i=0;i<item.ok.length;i++){
+    var raw=String(item.ok[i]),w=usSpell(normText(raw));
+    if(w.length<4||/\d/.test(w))continue;
+    var d=lev(x,w);
+    if(d<=Math.max(1,Math.floor(w.length/3))&&d<bd){bd=d;best=raw;}
+  }
+  if(best===null)return null;
+  var dn=99;(item.no||[]).forEach(function(n){var q=lev(x,usSpell(normText(n)));if(q<dn)dn=q;});
+  return bd<dn?best:null;
 }
 function fillHint(item){
   var w=String(item.ok[0]);
@@ -1458,18 +1475,35 @@ function showFill(item,rep){
   var msg=h('p',{class:'note',id:'typedMsg','aria-live':'polite'});
   var hintTxt=fillHint(item);
   var hb=hintTxt?h('button',{class:'btn ghost small',type:'button',onclick:function(){S.usedKit=true;msg.textContent=hintTxt+'. No streak bonus on this one.';hb.disabled=true;inp.focus();}},'Hint'):null;
+  var dym=h('div',{class:'actions dym'}),dymUsed=false,dymFor='';
+  function finish(ok,v,extra){
+    inp.disabled=true;go.disabled=true;if(hb)hb.disabled=true;msg.textContent='';dym.textContent='';
+    settle(ok,function(){box.classList.add(ok?'right':'wrong');},extra||(ok?null:h('p',{},'You typed "'+v+'". The answer is '+item.a+'.')));
+  }
   function submit(){
     if(S.answered)return;
     var v=inp.value.trim();
     if(!v){msg.textContent='Type your answer first.';inp.focus();return;}
+    if(dymFor&&v===dymFor){var yb=dym.querySelector('button');if(yb){yb.focus();return;}}
     var ok=fillCheck(item,v);
-    inp.disabled=true;go.disabled=true;if(hb)hb.disabled=true;msg.textContent='';
-    settle(ok,function(){box.classList.add(ok?'right':'wrong');},
-      ok?null:h('p',{},'You typed "'+v+'". The answer is '+item.a+'.'));
+    if(!ok&&!dymUsed){
+      var sug=fillNear(item,v);
+      if(sug){
+        dymUsed=true;dymFor=v;
+        msg.textContent='Close! Did you mean "'+sug+'"?';
+        dym.textContent='';
+        dym.append(
+          h('button',{class:'btn small',type:'button',onclick:function(){finish(true,v,h('p',{},'You typed "'+v+'". The word is spelled "'+sug+'". That counts as correct.'));}},'Yes, that\u2019s what I meant'),
+          h('button',{class:'btn ghost small',type:'button',onclick:function(){dym.textContent='';msg.textContent='';dymFor='';inp.focus();inp.select();}},'No, let me change it'));
+        dym.firstChild.focus();
+        return;
+      }
+    }
+    finish(ok,v);
   }
   go.addEventListener('click',submit);
   inp.addEventListener('keydown',function(e){if(e.key==='Enter'){e.preventDefault();submit();}});
-  fill(panel,qHead(item,rep,'Type the missing word.'),box,msg,h('div',{class:'actions'},go,hb),fbBox());
+  fill(panel,qHead(item,rep,'Type the missing word.'),box,msg,dym,h('div',{class:'actions'},go,hb),fbBox());
   if(!reduce)setTimeout(function(){try{inp.focus({preventScroll:true});}catch(e){}},50);
 }
 
