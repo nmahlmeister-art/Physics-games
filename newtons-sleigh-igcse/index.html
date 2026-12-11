@@ -1,0 +1,450 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Newton's Sleigh: IGCSE</title>
+<meta name="claude:search" content="A Christmas-themed Edexcel IGCSE Physics forces and motion revision game. Players calculate a number, then watch Isaac Newton drive Santa's sleigh or an elf act it out, across three levels including momentum, moments and Hooke's law, and drive to match a velocity-time graph. Seven short stunts with stars and new numbers each run.">
+<style>
+:root{--bg:#0f3d2e;--panel:#fff;--ink:#14213d;--mute:#5b6478;--go:#0a8754;--stop:#c1121f;--act:#ffb000}
+*{box-sizing:border-box;margin:0;padding:0}
+body{background:var(--bg);color:#fff;font:16px/1.45 system-ui,sans-serif;min-height:100vh}
+main{max-width:620px;margin:0 auto;padding:12px}
+header{display:flex;justify-content:space-between;align-items:center;font-weight:800;padding:2px 2px 10px}
+.lights{display:flex;justify-content:space-between;padding:0 6px 8px}.lights i{width:9px;height:13px;border-radius:50%;background:#ff4d4d;box-shadow:0 0 8px currentColor;color:#ff4d4d}.lights i:nth-child(3n+2){background:#ffd23f;color:#ffd23f}.lights i:nth-child(3n){background:#4dd2ff;color:#4dd2ff}
+canvas{display:block;width:100%;border-radius:14px 14px 0 0;background:#b8dcf5}
+.panel{background:var(--panel);color:var(--ink);border-radius:0 0 14px 14px;padding:14px}
+h2{font-size:20px;margin-bottom:6px}
+.data{display:flex;flex-wrap:wrap;gap:6px;margin:10px 0}
+.data span{background:#eef1f8;border-radius:8px;padding:4px 10px;font-weight:700;font-size:15px}
+.row{display:flex;gap:8px;align-items:center;margin-top:8px}
+input{flex:1;min-width:0;font-size:22px;padding:10px;border:3px solid var(--ink);border-radius:10px;color:var(--ink);background:#fff}
+.unit{font-weight:800}
+button{font:800 17px system-ui,sans-serif;border:0;border-radius:10px;padding:13px 18px;background:var(--act);color:var(--ink);cursor:pointer}
+button:disabled{opacity:.45;cursor:default}
+button:focus-visible,input:focus-visible{outline:3px solid #3a86ff;outline-offset:2px}
+.wide{width:100%;margin-top:10px}
+#msg{margin-top:10px;font-weight:700;min-height:1.4em}
+.good{color:var(--go)}.bad{color:var(--stop)}
+.hint{margin-top:6px;background:#fff3cd;border-radius:8px;padding:8px 10px;font-size:15px}
+.pedals{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:10px}
+.pedals button{height:84px;font-size:22px;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
+#brake{background:var(--stop);color:#fff}#gas{background:var(--go);color:#fff}
+ul{list-style:none;margin:10px 0}
+li{display:flex;justify-content:space-between;border-bottom:1px solid #dde;padding:5px 0}
+</style>
+</head>
+<body>
+<main>
+<header><span>🎄 NEWTON'S SLEIGH · IGCSE</span><span id="score"></span></header>
+<div class="lights" aria-hidden="true"><i style="background:#4dd2ff;color:#4dd2ff;transform:translateY(8.3px) rotate(-5deg)"></i><i style="background:#ff4d4d;color:#ff4d4d;transform:translateY(1.8px) rotate(2deg)"></i><i style="background:#4dd2ff;color:#4dd2ff;transform:translateY(0.8px) rotate(20deg)"></i><i style="background:#ffd23f;color:#ffd23f;transform:translateY(1.6px) rotate(-3deg)"></i><i style="background:#ff4d4d;color:#ff4d4d;transform:translateY(5.5px) rotate(3deg)"></i><i style="background:#ff4d4d;color:#ff4d4d;transform:translateY(7.8px) rotate(-19deg)"></i><i style="background:#ffd23f;color:#ffd23f;transform:translateY(4.0px) rotate(4deg)"></i><i style="background:#ff4d4d;color:#ff4d4d;transform:translateY(0.8px) rotate(-5deg)"></i><i style="background:#ffd23f;color:#ffd23f;transform:translateY(1.7px) rotate(18deg)"></i><i style="background:#4dd2ff;color:#4dd2ff;transform:translateY(6.2px) rotate(2deg)"></i><i style="background:#ff9ad5;color:#ff9ad5;transform:translateY(5.7px) rotate(16deg)"></i><i style="background:#ffd23f;color:#ffd23f;transform:translateY(1.9px) rotate(4deg)"></i><i style="background:#ffd23f;color:#ffd23f;transform:translateY(-0.0px) rotate(2deg)"></i><i style="background:#ff4d4d;color:#ff4d4d;transform:translateY(3.8px) rotate(6deg)"></i><i style="background:#7dff9a;color:#7dff9a;transform:translateY(7.2px) rotate(-4deg)"></i></div>
+<canvas id="c" aria-label="Stunt animation"></canvas>
+<div class="panel" id="panel"></div>
+</main>
+<script>
+"use strict";
+const cv=document.getElementById('c'),g=cv.getContext('2d'),panel=document.getElementById('panel'),W=360,H=210;
+function size(){const d=window.devicePixelRatio||1,w=cv.clientWidth;cv.width=w*d;cv.height=w*H/W*d;g.setTransform(cv.width/W,0,0,cv.height/H,0,0);if(draw)draw()}
+let draw=null,raf=0,idx=0,total=0,tries=0,results=[],stunt;
+const pick=a=>a[Math.random()*a.length|0];
+const $=id=>document.getElementById(id);
+
+/* ---------- drawing ---------- */
+function rect(x,y,w,h,c){g.fillStyle=c;g.fillRect(x,y,w,h)}
+function text(t,x,y,c='#14213d',s=12,al='center'){g.fillStyle=c;g.font=`800 ${s}px system-ui,sans-serif`;g.textAlign=al;g.fillText(t,x,y)}
+function dot(x,y,r,c){g.fillStyle=c;g.beginPath();g.arc(x,y,r,0,7);g.fill()}
+function tri(x1,y1,x2,y2,x3,y3,c){g.fillStyle=c;g.beginPath();g.moveTo(x1,y1);g.lineTo(x2,y2);g.lineTo(x3,y3);g.fill()}
+const still=matchMedia('(prefers-reduced-motion:reduce)').matches;
+const hsh=(i,k=0)=>{const v=Math.sin(i*127.1+k*311.7)*43758.5453;return v-Math.floor(v)};
+const snowT0=performance.now();
+function snow(){
+  const t=still?0:(performance.now()-snowT0)/1000;
+  for(let i=0;i<75;i++){
+    const d=.35+hsh(i,1)*.65,r=.6+d*1.9*(.7+hsh(i,2)*.6),sp=8+d*30,wind=4+d*14;
+    const y=((hsh(i,3)*230+t*sp)%230)-10,x=((hsh(i,4)*400+t*wind+Math.sin(t*(.6+hsh(i,5))+i)*(3+d*6))%400+400)%400-20;
+    g.globalAlpha=.45+d*.55;dot(x,y,r,'#fff');
+  }
+  g.globalAlpha=1;
+}
+const HILLS=[[30,72,196,'#e3f1fb'],[150,50,186,'#dbeaf6'],[235,84,202,'#e6f2fb'],[345,58,191,'#dde9f5']];
+const TREES=[[18,1,.05,1],[92,.72,-.12,0],[148,1.18,.04,1],[251,.86,.14,0],[306,1.32,-.05,1],[392,.68,.02,0]];
+function wrap(x,P){return((x%P)+P)%P}
+function tree(x,s,lean,star,id){
+  rect(x-3*s,165-14*s,6*s,14*s,'#6d4c41');
+  for(let k=0;k<3;k++){const w=(18-k*3)*s,b=165-12*s-k*13*s,tp=b-24*s,tx=x+lean*(k+1)*10*s;
+    tri(x-w,b,tx,tp,x+w,b,k%2?'#1b6443':'#1f6f4a');
+    tri(tx-3*s,tp+5*s,tx,tp,tx+4*s,tp+7*s,'#fff');tri(x-w,b,x-w+9*s,b-5*s,x-w+12*s,b,'#f4f9ff');}
+  if(star)dot(x+lean*30*s,165-12*s-26*s-24*s-2,3*s,'#ffd23f');
+  for(let q=0;q<3;q++){const k=hsh(id,q+7),yy=165-18*s-k*34*s,half=(18-((165-12*s-yy)/(13*s))*3)*s*.7;dot(x+(hsh(id,q+11)*2-1)*Math.max(3,half),yy,2.3*s,q%2?'#ffd23f':'#e63946')}
+}
+function scene(scroll=0){
+  rect(0,0,W,H,'#b8dcf5');
+  for(const[x0,r,y,c]of HILLS){const x=wrap(x0-scroll*.25,440)-40;dot(x,y,r,c);dot(x+440,y,r,c)}
+  for(const[i,[x0,s,l,st]]of TREES.entries()){const x=wrap(x0-scroll*.5,440)-30;tree(x,s,l,st,i);if(x>360)tree(x-440,s,l,st,i)}
+  g.fillStyle='#f4f9ff';g.beginPath();g.moveTo(0,H);for(let x=0;x<=W;x+=8){const wx=x+scroll;g.lineTo(x,164-2.2*(Math.sin(wx*.071)+Math.sin(wx*.029+1.3))-(hsh(Math.floor(wx/8))*1.2))}g.lineTo(W,H);g.fill();
+  g.strokeStyle='#c3d9ee';g.lineWidth=2;g.beginPath();for(let x=0;x<=W;x+=8){const wx=x+scroll;g.lineTo(x,167-2.2*(Math.sin(wx*.071)+Math.sin(wx*.029+1.3)))}g.stroke();
+  const base=Math.floor(scroll/48);for(let i=-1;i<10;i++){const n=base+i,len=16+hsh(n,9)*12;rect(i*48-(scroll%48)+hsh(n,8)*8,187+hsh(n,10)*3,len,3,'#c3d9ee')}
+  snow();
+}
+function car(x,y=165,rot=0){
+  const S=1.32;g.save();g.translate(x,y+1-9*S);g.rotate(rot);g.scale(S,S);
+  dot(-14,-15,9,'#8d6e63');dot(-12,-25,3.5,'#d62828');rect(-12.5,-31,1.5,4,'#6d4c41');tri(-11,-30,-6,-32,-10,-27,'#2e7d32');
+  rect(-2,-17,13,13,'#2f2f4f');for(const[wx,wy,wr]of[[1,-28,5],[6,-30,5],[11,-28,4],[-1,-22,5],[-1,-16,4.5],[0,-11,4]])dot(wx,wy,wr,'#e4e4ea');dot(7,-22,4.6,'#ffd7ba');tri(4,-17,10,-17,7,-11,'#fff');dot(9,-23,1,'#111');rect(6,-19,3,1,'#b5715a');
+  g.fillStyle='#b3121f';g.beginPath();g.moveTo(-24,-13);g.lineTo(-18,3);g.lineTo(16,3);g.quadraticCurveTo(26,-2,23,-15);g.quadraticCurveTo(17,-5,8,-8);g.lineTo(-12,-8);g.closePath();g.fill();
+  g.strokeStyle='#d99a00';g.lineWidth=3;g.beginPath();g.moveTo(-23,9);g.lineTo(18,9);g.quadraticCurveTo(27,8,24,1);g.moveTo(-10,3);g.lineTo(-10,9);g.moveTo(9,3);g.lineTo(9,9);g.stroke();
+  g.restore();
+}
+function elf(x,y){
+  rect(x-6,y-12,12,17,'#1f6f4a');rect(x-6,y-3,12,3,'#111');rect(x-7,y+5,5,9,'#d62828');rect(x+2,y+5,5,9,'#d62828');
+  rect(x-15,y-14,9,4,'#1f6f4a');rect(x+6,y-14,9,4,'#1f6f4a');dot(x,y-19,7,'#ffd7ba');tri(x-8,y-23,x+8,y-23,x+5,y-37,'#1f6f4a');dot(x+5,y-37,3,'#ffd23f');dot(x-3,y-19,1.2,'#111');dot(x+3,y-19,1.2,'#111');
+}
+function arrow(x,y,dx,dy,c,label){
+  const a=Math.atan2(dy,dx),ex=x+dx,ey=y+dy;
+  g.strokeStyle=g.fillStyle=c;g.lineWidth=5;g.beginPath();g.moveTo(x,y);g.lineTo(ex,ey);g.stroke();
+  g.beginPath();g.moveTo(ex+9*Math.cos(a),ey+9*Math.sin(a));g.lineTo(ex+7*Math.cos(a+2.2),ey+7*Math.sin(a+2.2));g.lineTo(ex+7*Math.cos(a-2.2),ey+7*Math.sin(a-2.2));g.fill();
+  if(label){const lx=ex+(dx?Math.sign(dx)*8:12),al=dx<0?'right':'left';g.font='800 12px system-ui,sans-serif';const w=g.measureText(label).width;
+    rect((al==='right'?lx-w:lx)-3,ey-21,w+6,16,'#ffffffe0');text(label,lx,ey-9,c,12,al)}
+}
+function boom(x,y){text('💥',x,y,'#000',40)}
+function animate(dur,frame,done){
+  cancelAnimationFrame(raf);let t0=null;
+  const step=ts=>{if(t0===null)t0=ts;const t=Math.min((ts-t0)/1000,dur);draw=()=>frame(t);draw();if(t<dur)raf=requestAnimationFrame(step);else done()};
+  raf=requestAnimationFrame(step);
+}
+
+/* ---------- shared animations ---------- */
+function jump(t,fin,u,v1){
+  const run=fin!==null,r=run?fin/v1:0;let x=30,y=165,rot=0,splash=false;
+  if(run){if(t<1.5){const p=t/1.5;x=30+100*p*p;if(x>100){rot=-.35;y=165-(x-100)*.7}}else{const p=Math.min((t-1.5)/1.3,1),len=Math.max(25,Math.min(220,130*r*r));x=130+len*p;
+    y=143-190*p*(1-p)*Math.min(r,1.5)+22*p;rot=-.4+.8*p;if(x>158&&len<115&&p===1){y=200;splash=true}}}
+  scene();rect(150,165,90,45,'#1d6fb8');rect(165,178,22,4,'#cdeaff');rect(205,194,22,4,'#cdeaff');tri(100,165,150,135,150,165,'#fff');line2(100,165,150,135);
+  rect(246,165,48,6,'#0a8754');car(x,y,rot);if(splash)text('💦',x,170,'#000',36);
+  if(run)text(`${+(u+(fin-u)*Math.min(t/1.5,1)).toFixed(1)} m/s`,180,30,'#14213d',20);
+}
+function line2(x1,y1,x2,y2){g.strokeStyle='#7fa8cc';g.lineWidth=2;g.beginPath();g.moveTo(x1,y1);g.lineTo(x2,y2);g.lineTo(x2,165);g.stroke()}
+function icicle(t,acc,a,ok){
+  const run=acc!==null,r=run?acc/a:0,p=Math.min(t/2.4,1),x=40+Math.max(0,Math.min(300,220*r*p*p));
+  const drop=!run?0:ok||r<1?p*p:Math.min(1,p*p*1.2);
+  scene();const wx=200,ib=Math.min(60+105*drop,165);rect(wx,0,26,ib-30,'#e8f7ff');tri(wx,ib-30,wx+26,ib-30,wx+13,ib,'#e8f7ff');
+  g.strokeStyle='#5b8db8';g.lineWidth=2;g.beginPath();g.moveTo(wx,0);g.lineTo(wx,ib-30);g.lineTo(wx+13,ib);g.lineTo(wx+26,ib-30);g.lineTo(wx+26,0);g.stroke();
+  const hit=run&&!ok&&p>=1;car(hit?(r<1?Math.min(x,wx-24):330):x);
+  if(run){arrow(x+28,148,30,0,'#0a8754');text(`a = ${+acc.toFixed(2)} m/s²`,90,30,'#14213d',16);if(hit)boom(r<1?wx:330,155)}
+}
+function roof(t,v,d,think,b){
+  const edge=300,sc=190/d,sig=v===null?edge-190:edge-v*sc,thinkPx=think*sc,bPx=b*sc;
+  let x=20,phase='';if(v!==null){if(t<1.1)x=20+(sig-20)*t/1.1;else if(t<2.1){x=sig+thinkPx*(t-1.1);phase='THINKING…'}else{const p=Math.min((t-2.1)/1.2,1);x=sig+thinkPx+bPx*(2*p-p*p);phase='BRAKING!'}}
+  const over=x-edge;let y=165,rot=0;if(over>1){x=edge+Math.min(over,35);y=165+Math.min(over,30);rot=.7}
+  scene();rect(0,168,edge+24,42,'#a8452f');for(let q=0;q<18;q++)for(let r=0;r<4;r++)rect(q*20-(r%2)*10,176+r*9,17,1.5,'#e0a898');rect(0,163,edge+24,7,'#fff');rect(edge+24,163,40,47,'#b8dcf5');
+  if(v!==null){rect(sig,95,3,70,'#444');text('STOP',sig+1,92,'#c1121f',13)}
+  car(x,y,rot);text(phase,180,30,'#14213d',18);
+}
+
+/* ---------- stunts ---------- */
+const stunts=[
+{name:'Silent Night Cruise',topic:'Balanced forces',unit:'N',make(){
+  const d=pick([300,400,500,600]),f=pick([100,150,200,250]);
+  return{ans:d+f,story:'The children are asleep. Glide past at a <b>steady speed</b>. What driving force must the reindeer provide?',data:[`Air resistance ${d} N`,`Friction ${f} N`],
+  hint:'Steady speed means the forces are balanced: resultant force = 0.',work:`Driving force = ${d} + ${f} = ${d+f} N`,
+  frame(t,v){const diff=v===null?0:Math.max(-1,Math.min(1,(v-this.ans)/200));const x=v===null?180:180+diff*13*t*t;
+    scene(t*90);car(x);arrow(x-28,150,-45,0,'#c1121f',v===this.ans?`${d+f} N`:'drag + friction');if(v!==null)arrow(x+28,150,45,0,'#0a8754',`${v} N`);else text('? N',x+55,145,'#0a8754',16);
+    text(v===null?'':diff===0?'STEADY SPEED':diff>0?'SPEEDING UP!':'SLOWING DOWN!',180,30,'#14213d',18)},
+  dur:3,fail:v=>v>this.ans?'Too much force: the sleigh sped up.':'Not enough force: the sleigh slowed down.'}}},
+{name:'The Workshop Gate',topic:'Speed = distance ÷ time',unit:'m/s',make(){
+  const s=pick([12,15,18,20,25]),T=pick([4,5,6,8]),D=s*T;
+  return{ans:s,story:`The workshop gate opens for a split second, exactly <b>${T} s</b> after you set off. What speed gets you through?`,data:[`Distance ${D} m`,`Time ${T} s`],
+  hint:'speed = distance ÷ time',work:`speed = ${D} ÷ ${T} = ${s} m/s`,dur:3.6,
+  frame(t,v){const gx=290,k=t/3;let x=30+(v===null?0:(gx-30)*(v/s)*k),crash=false;const open=v!==null&&Math.abs(k-1)<.12;
+    if(v!==null&&v!==s&&x>gx-26){x=gx-26;if(v>s||k>1.05)crash=true}
+    scene();text(`${D} m`,160,125,'#14213d',14);rect(30,130,gx-30,2,'#14213d');
+    rect(gx,100,8,65,'#6d4c41');dot(gx+4,97,6,'#ffd23f');if(!open){rect(gx-3,115,14,50,'#fff');for(let q=0;q<5;q++)rect(gx-3,115+q*10,14,5,'#c1121f')}
+    car(x);text(`⏱ ${(v>s?Math.min(k*T,D/v):k*T).toFixed(1)} s`,180,30,'#14213d',20);if(crash)boom(gx-6,150)},
+  fail:v=>v>s?'Too fast: you arrived before the gate opened.':'Too slow: the gate shut in your face.'}}},
+{name:'Icy River Jump',topic:'Acceleration',unit:'m/s²',make(){
+  const u=pick([4,6,8,10]),a=pick([2,3,4,5]),T=pick([3,4,5]),v1=u+a*T;
+  return{ans:a,story:`To clear the icy river you must hit the snow ramp at <b>${v1} m/s</b>. What acceleration do you need?`,data:[`Start speed ${u} m/s`,`Ramp speed ${v1} m/s`,`Time ${T} s`],
+  hint:'acceleration = change in speed ÷ time',work:`a = (${v1} − ${u}) ÷ ${T} = ${a} m/s²`,dur:3.2,
+  frame(t,v){jump(t,v===null?null:u+v*T,u,v1)},
+  fail:v=>v>a?'Way too quick: you flew past the landing zone.':'Too slow: splash. You fell short.'}}},
+{name:'Chimney Dash',topic:'F = m × a',unit:'N',make(){
+  const m=pick([600,800,1000,1200]),a=pick([2,3,4,5]),f=pick([200,400,500,600]),F=m*a+f;
+  return{ans:F,story:`The loaded sleigh must accelerate at <b>${a} m/s²</b> to beat a falling giant icicle. What driving force is needed?`,data:[`Mass ${m} kg`,`Friction ${f} N`,`Acceleration ${a} m/s²`],
+  hint:'First find the resultant force (F = m × a). The driving force must also beat friction.',work:`Resultant = ${m} × ${a} = ${m*a} N. Driving force = ${m*a} + ${f} = ${F} N`,dur:3,
+  frame(t,v){icicle(t,v===null?null:(v-f)/m,a,v===F)},
+  fail:v=>v>F?'Too much force: you shot straight into a snowdrift.':'Not enough force: the icicle landed first.'}}},
+{name:'Falling Elf',topic:'Weight & terminal velocity',unit:'N',make(){
+  const m=pick([55,60,70,80,90]),Wt=m*10;
+  return{ans:Wt,story:'An elf has slipped off the sleigh and is falling at <b>terminal velocity</b>. How big is the air resistance?',data:[`Mass ${m} kg`,`g = 10 N/kg`],
+  hint:'At terminal velocity the forces are balanced. First find the weight: W = m × g.',work:`Weight = ${m} × 10 = ${Wt} N, so air resistance = ${Wt} N`,dur:3,
+  frame(t,v){const d=v===null?0:Math.sign(Wt-v),y=100+d*3.5*t*t;rect(0,0,W,H,'#b8dcf5');snow();
+    g.fillStyle='#fff';for(let i=0;i<6;i++){const cy=((i*47-t*110)%260+260)%260-20;g.beginPath();g.arc(30+(i*97)%320,cy,16,0,7);g.arc(48+(i*97)%320,cy,12,0,7);g.fill()}
+    elf(180,y+3);arrow(180,y+18,0,38,'#14213d',`weight ${v===Wt?Wt+' N':'?'}`);arrow(180,y-36,0,-34,'#c1121f',v===null?'? N':`${v} N`);
+    if(v!==null)text(d===0?'CONSTANT SPEED':d>0?'STILL SPEEDING UP':'SLOWING DOWN',90,30,'#14213d',15)},
+  fail:v=>v>Wt?'Air resistance bigger than weight means slowing down. That is not terminal velocity.':'Air resistance smaller than weight means still speeding up.'}}},
+{name:'Rooftop Stop',topic:'Stopping distance',unit:'m',make(){
+  const s=pick([10,20,30]),tr=pick([.5,.6,.7,.8]),b={10:8,20:30,30:68}[s],think=Math.round(s*tr*10)/10,d=Math.round((think+b)*10)/10;
+  return{ans:d,story:'Park right at the edge of the roof. <b>How far before the edge</b> must Newton see the STOP sign?',data:[`Speed ${s} m/s`,`Reaction time ${tr} s`,`Braking distance ${b} m`],
+  hint:'stopping distance = thinking distance + braking distance. Thinking distance = speed × reaction time.',work:`Thinking = ${s} × ${tr} = ${think} m. Stopping = ${think} + ${b} = ${d} m`,dur:3.4,
+  frame(t,v){roof(t,v,d,think,b)},
+  fail:v=>v<d?'Sign too late: off the roof you go.':'Sign too early: you stopped short of the chimney.'}}},
+{name:'Present Delivery Run',topic:'Velocity–time graphs',graph:true}
+];
+
+/* ---------- level 2 ---------- */
+function panelBox(h){rect(8,6,344,h,'#fffffff2')}
+function line(pts,c,w){g.strokeStyle=c;g.lineWidth=w;g.beginPath();pts.forEach((p,i)=>g[i?'lineTo':'moveTo'](p[0],p[1]));g.stroke()}
+const level2=[
+{name:'Runway Take-off',topic:'v² = u² + 2as',unit:'m',make(){
+  const[u,v1,a,d]=pick([[0,20,4,50],[0,20,5,40],[10,30,5,80],[0,30,6,75],[10,20,3,50],[5,25,4,75],[0,24,3,96]]);
+  return{ans:d,story:`The sleigh must be doing <b>${v1} m/s</b> at the snow ramp to clear the icy river. <b>How long</b> must the runway be?`,data:[`Start speed ${u} m/s`,`Acceleration ${a} m/s²`,`Ramp speed ${v1} m/s`],
+  hint:'Use v² = u² + 2as and rearrange to find s.',work:`s = (${v1}² − ${u}²) ÷ (2 × ${a}) = ${v1*v1-u*u} ÷ ${2*a} = ${d} m`,dur:3.2,
+  frame(t,v){jump(t,v===null?null:Math.sqrt(u*u+2*a*v),u,v1)},
+  fail:v=>v>d?'Runway too long: you hit the ramp far too fast.':'Runway too short: not fast enough. Splash.'}}},
+{name:'Follow Rudolph',topic:'Distance–time graphs',unit:'m/s',make(){
+  const s1=pick([5,10]),s2=pick([15,20,25]),d1=4*s1,d2=d1+4*s2,top=Math.ceil(d2/20)*20;
+  const X=t=>46+t*29,Y=d=>170-d/top*140;
+  return{ans:s2,story:"The orange line is Rudolph's flight. What <b>speed</b> do you need in <b>section C</b> to stay with him?",data:['Read the values from the graph'],
+  hint:'Speed = gradient = change in distance ÷ change in time. Use only section C.',work:`speed = (${d2} − ${d1}) ÷ (10 − 6) = ${s2} m/s`,dur:3,
+  frame(t,v){scene();rect(8,6,344,198,'#fffffff2');
+    line([[46,22],[46,170],[345,170]],'#14213d',1.5);
+    g.setLineDash([3,3]);for(const[x,d]of[[4,d1],[10,d2]]){line([[46,Y(d)],[X(x),Y(d)],[X(x),170]],'#8a93a8',1);text(d,41,Y(d)+4,'#14213d',10,'right')}line([[X(6),Y(d1)],[X(6),170]],'#8a93a8',1);g.setLineDash([]);
+    for(const q of[0,4,6,10])text(q,X(q),182,'#14213d',10);
+    text('distance (m)',50,18,'#14213d',10,'left');text('time (s)',345,198,'#14213d',10,'right');
+    line([[X(0),Y(0)],[X(4),Y(d1)],[X(6),Y(d1)],[X(10),Y(d2)]],'#ffb000',7);
+    text('A',X(2),Y(d1/2)-10);text('B',X(5),Y(d1)-10);text('C',X(8)-12,Y((d1+d2)/2)-4);
+    if(v!==null){const k=Math.min(t/2.4,1)*4;g.save();g.beginPath();g.rect(46,8,306,164);g.clip();line([[X(0),Y(0)],[X(4),Y(d1)],[X(6),Y(d1)],[X(6+k),Y(d1+v*k)]],'#d62828',2.5);dot(X(6+k),Y(d1+v*k),5,'#d62828');g.restore()}},
+  fail:v=>v>s2?'Too fast: you flew straight past Rudolph.':'Too slow: Rudolph left you behind.'}}},
+{name:'Sack Scoop',topic:'Conservation of momentum',unit:'m/s',make(){
+  const[M,m,u,vt]=pick([[300,100,8,6],[400,100,10,8],[600,200,12,9],[400,200,9,6],[300,200,10,6],[800,200,15,12]]);
+  return{ans:vt,story:'The sleigh swoops down and scoops up a sack of presents sitting in the snow. <b>How fast</b> is the sleigh going just after the scoop?',data:[`Sleigh ${M} kg`,`Sleigh speed ${u} m/s`,`Sack ${m} kg, not moving`],
+  hint:'Momentum before = momentum after. Momentum = mass × velocity. After the scoop, the sack and sleigh move together.',work:`Before: ${M} × ${u} = ${M*u} kg m/s. After: ${M*u} ÷ (${M} + ${m}) = ${vt} m/s`,dur:3.2,
+  frame(t,v){const pb=M*u,tS=1.2,sc=130/pb,got=v!==null&&t>=tS;
+    const x=v===null?60:t<tS?40+140*t/tS:180+(t-tS)*(140/tS)*(v/u);
+    scene(v===null?0:t*60);if(!got){rect(176,150,18,15,'#1f6f4a');rect(183,150,4,15,'#ffd23f')}
+    car(Math.min(x,345));if(got)rect(Math.min(x,345)-24,133,14,11,'#1f6f4a');
+    panelBox(64);text('momentum before',16,24,'#14213d',11,'left');rect(118,15,pb*sc,11,'#3a86ff');text(`${pb} kg m/s`,124+pb*sc,25,'#14213d',11,'left');
+    text('momentum after',16,52,'#14213d',11,'left');if(got){const pa=(M+m)*v,w=Math.min(pa*sc,180);rect(118,43,w,11,pa===pb?'#0a8754':'#d62828');text(`${pa} kg m/s`,124+w,53,'#14213d',11,'left')}},
+  fail:v=>v>vt?'Momentum appeared from nowhere. The after bar is longer than the before bar.':'Momentum vanished. The after bar is shorter than the before bar.'}}},
+{name:'Snowdrift Stop',topic:'Force = change in momentum ÷ time',unit:'N',make(){
+  const m=pick([400,500,800,1000]),u=pick([10,20]),T=pick([2,4,5]),F=m*u/T;
+  return{ans:F,story:`The sleigh brakes into a deep snowdrift and must stop in exactly <b>${T} s</b>, right at the wall. What <b>average force</b> must the snowdrift give?`,data:[`Mass ${m} kg`,`Speed ${u} m/s`,`Stopping time ${T} s`],
+  hint:'Force = change in momentum ÷ time. The sleigh ends at rest, so the change in momentum is m × v.',work:`Change in momentum = ${m} × ${u} = ${m*u} kg m/s. Force = ${m*u} ÷ ${T} = ${F} N`,dur:3,
+  frame(t,v){const r=v===null?0:F/Math.max(v,1),p=Math.min(t/2.4,1),e=2*p-p*p,wall=290,x=v===null?50:50+(wall-74)*Math.min(r,1.2)*e;
+    scene();rect(90,150,200,16,'#fff');for(let i=0;i<10;i++)dot(98+i*21,152,11,'#fff');rect(wall,95,40,72,'#a8452f');for(let q=0;q<4;q++)rect(wall,103+q*16,40,2,'#e0a898');
+    const hit=v!==null&&r>1&&p>=1;car(hit?wall-24:Math.min(x,wall-24),165,v!==null&&r<.6&&p>=1?.25:0);
+    if(hit)boom(wall,150);if(v!==null&&p>=1&&r<.6)text('Newton flew out!',180,40,'#c1121f',16)},
+  fail:v=>v>F?'Force too big: you stopped so suddenly that Newton flew out.':'Force too small: you ploughed through the snow into the wall.'}}},
+{name:'Elf See-saw',topic:'Moments',unit:'m',make(){
+  let W1,d1,d2,W2;do{W1=pick([300,400,500,600]);d1=pick([1,1.5,2]);d2=pick([1,1.5,2,2.5,3]);W2=W1*d1/d2}while(d2===d1||W2%10||W2<150||W2>900);
+  return{ans:d2,story:'Two elves sit on a snowy see-saw. <b>How far from the pivot</b> must elf B sit so that it balances?',data:[`Elf A ${W1} N`,`${d1} m from the pivot`,`Elf B ${W2} N`],
+  hint:'Balanced means clockwise moment = anticlockwise moment. Moment = force × perpendicular distance from the pivot.',work:`${W1} × ${d1} = ${W2} × d, so d = ${W1*d1} ÷ ${W2} = ${d2} m`,dur:2.6,
+  frame(t,v){const k=38,net=v===null?0:W2*Math.min(v,4)-W1*d1,p=Math.min(t/1.8,1),ang=Math.max(-.32,Math.min(.32,net/1200))*(p*p*(3-2*p)),c=Math.cos(ang),sn=Math.sin(ang);
+    scene();tri(166,176,194,176,180,148,'#6d4c41');
+    g.save();g.translate(180,148);g.rotate(ang);rect(-162,-5,324,7,'#8d6e63');for(let q=-4;q<=4;q++)rect(q*k-1,-8,2,3,'#5d4037');g.restore();
+    const put=(d,side)=>{const lx=side*d*k;elf(180+lx*c,148+lx*sn-19)};put(d1,-1);if(v!==null)put(Math.min(v,4),1);
+    text('A',180-d1*k*c,148-d1*k*sn-62);if(v!==null)text('B',180+Math.min(v,4)*k*c,148+Math.min(v,4)*k*sn-62);
+    if(v!==null&&p>=1)text(net===0?'BALANCED':net>0?"B'S SIDE WENT DOWN":"A'S SIDE WENT DOWN",180,30,'#14213d',16)},
+  fail:v=>v>d2?"Too far out: B's moment was too big.":"Too close in: A's moment was bigger."}}},
+{name:'Bungee Elf',topic:"Hooke's law",unit:'m',make(){
+  let F0,x0,Wt,e;do{F0=pick([100,200]);x0=pick([.1,.2,.4]);Wt=pick([300,400,500,600]);e=Math.round(Wt*x0/F0*100)/100}while(e>1.2);
+  return{ans:e,story:'An elf bungees down the chimney on a spring to fill the stocking. <b>How far will the spring stretch</b> when he hangs still?',data:[`A ${F0} N sack stretches it ${x0} m`,`The elf weighs ${Wt} N`],
+  hint:"Hooke's law: extension is proportional to force, as long as you stay below the limit of proportionality.",work:`${F0} N gives ${x0} m, so ${Wt} N gives ${x0} × ${Wt} ÷ ${F0} = ${e} m`,dur:3.4,
+  frame(t,v){const sc=80,top=14,nat=36,rest=e*sc,end=v===null?top+nat:top+nat+rest*(1-Math.exp(-1.3*t)*Math.cos(6*t)),sy=v===null?top+nat+rest+40:top+nat+v*sc+40;
+    rect(0,0,W,H,'#3b1f17');for(let r=0;r<14;r++)for(let q=0;q<10;q++)rect(q*40-(r%2)*20,r*16,38,14,'#8a3b26');rect(120,0,120,H,'#1c0f0b');
+    rect(140,top-4,80,6,'#6d4c41');g.strokeStyle='#cfd8dc';g.lineWidth=2.5;g.beginPath();g.moveTo(180,top);
+    for(let i=1;i<=14;i++)g.lineTo(180+(i%2?9:-9)*(i<14?1:0),top+(end-top)*i/14);g.stroke();
+    elf(180,end+37);
+    if(v!==null){rect(206,sy-14,12,18,'#d62828');rect(203,sy-18,18,5,'#fff');rect(212,sy+2,10,6,'#d62828');rect(150,sy+2,104,1.5,'#ffd23f')}
+    if(v!==null&&t>3)text(v===e?'STOCKING FILLED':'MISSED',180,200,'#fff',16)},
+  fail:v=>v>e?"He stopped above the stocking: the spring doesn't stretch that far.":'He dropped past the stocking: the spring stretches further than that.'}}},
+{name:'Present Drop',topic:'Area under a graph',unit:'m',make(){
+  const V=pick([10,20]),t1=pick([2,4]),t2=pick([3,5,6]),t3=pick([2,4]),T=t1+t2+t3,d=V*t1/2+V*t2+V*t3/2;
+  const X=q=>40+q/T*300,Y=q=>92-q/V*62;
+  return{ans:d,story:'The graph shows the whole flight, from take-off to stopping above the chimney. <b>How far away</b> is the chimney?',data:[`Top speed ${V} m/s`],
+  hint:'Distance = area under the line. Split it into a triangle, a rectangle and a triangle.',work:`½×${t1}×${V} + ${t2}×${V} + ½×${t3}×${V} = ${d} m`,dur:3.4,
+  frame(t,v){const p=v===null?0:Math.min(t/2.4,1),x=30+(v===null?0:Math.min(310,220*v/d))*p*p*(3-2*p);
+    scene();panelBox(108);line([[40,16],[40,92],[345,92]],'#14213d',1.5);
+    const pts=[[X(0),Y(0)],[X(t1),Y(V)],[X(t1+t2),Y(V)],[X(T),Y(0)]];
+    if(v!==null){g.fillStyle='#ffb00055';g.beginPath();pts.forEach((q,i)=>g[i?'lineTo':'moveTo'](q[0],q[1]));g.fill()}
+    line(pts,'#ffb000',5);text(V,34,Y(V)+4,'#14213d',10,'right');for(const q of[0,t1,t1+t2,T])text(q,X(q),104,'#14213d',10);
+    text('velocity (m/s)',44,17,'#14213d',9,'left');text('time (s)',348,87,'#14213d',9,'right');
+    rect(236,150,28,34,'#a8452f');rect(232,146,36,7,'#fff');car(x,138);
+    if(v!==null&&t>2.4){const fall=Math.min((t-2.4)/.6,1),py=130+(Math.abs(x-250)<14?24:48)*fall;rect(x-6,py,12,11,'#1f6f4a');rect(x-1.5,py,3,11,'#ffd23f')}},
+  fail:v=>v>d?'Too far: the present sailed past the chimney.':'Too short: the present landed in the snow.'}}}
+];
+const level3=[
+{name:'Airbag Landing',topic:'Safety features & momentum',unit:'s',make(){
+  const[m,u,F,T]=pick([[500,10,2500,2],[400,15,3000,2],[600,10,1500,4],[800,12,3200,3],[500,20,2000,5],[400,12,1600,3]]);
+  return{ans:T,story:`Newton crash-lands on a giant airbag. The force on the sleigh must be exactly <b>${F} N</b>: any more hurts, any less and it sinks through to the ground. <b>How long</b> must the airbag take to stop it?`,data:[`Mass ${m} kg`,`Landing speed ${u} m/s`,`Safe force ${F} N`],
+  hint:'Force = change in momentum ÷ time, so time = change in momentum ÷ force. A longer stopping time means a smaller force: that is how airbags and crumple zones work.',work:`Change in momentum = ${m} × ${u} = ${m*u} kg m/s. Time = ${m*u} ÷ ${F} = ${T} s`,dur:2.8,
+  frame(t,v){const top=140,gr=205,r=v===null?0:v/T;let y=60,dp=0,p=0;
+    if(v!==null){if(t<.9)y=60+80*(t/.9)**2;else{p=Math.min((t-.9)/1.6,1);dp=(r<1?40*r:r===1?40:62)*(2*p-p*p);y=top+dp}}
+    scene();rect(110,top+dp,140,gr-top-dp,'#ffd23f');for(let i=0;i<7;i++)rect(114+i*20,top+dp,8,gr-top-dp,'#d62828');rect(110,top+dp,140,3,'#fff');
+    car(180,y);
+    if(v!==null&&p>=1&&r<1){boom(180,y-30);text('OUCH!',180,40,'#c1121f',20)}
+    if(v!==null&&p>=1&&r>1){boom(180,gr-4);text('THUD',180,40,'#c1121f',20)}
+    if(v!==null&&p>=1&&r===1)text('SAFE LANDING',180,40,'#0a8754',18)},
+  fail:v=>v<T?'Stopped too quickly: the force was too big. Ouch.':'Too slow: the sleigh sank right through to the ground.'}}},
+{name:'Spring Lab',topic:"Hooke's law graph",unit:'N',make(){
+  const[FL,xL,X,F]=pick([[40,.2,.15,30],[50,.25,.1,20],[60,.4,.3,45],[40,.4,.1,10],[60,.2,.05,15],[50,.5,.3,30]]);
+  const ext=f=>f<=FL?f*xL/FL:xL*(1+(f-FL)/FL+2*((f-FL)/FL)**2);
+  return{ans:F,story:`The elves test a spring in the workshop. Their results are on the graph. <b>What force</b> stretches the spring by exactly <b>${X} m</b>?`,data:['Use the graph'],
+  hint:'On the straight part of the graph (up to the limit of proportionality), extension is proportional to force.',work:`${FL} N gives ${xL} m, so ${X} m needs ${FL} × ${X} ÷ ${xL} = ${F} N`,dur:2.4,
+  frame(t,v){scene();panelBox(196);
+    const gx=q=>40+q/(1.5*FL)*170,gy=e=>178-e/(2.2*xL)*150;
+    line([[40,16],[40,178],[218,178]],'#14213d',1.5);text('extension (m)',44,18,'#14213d',9,'left');text('force (N)',216,198,'#14213d',9,'right');
+    const pts=[];for(let f=0;f<=1.5*FL+.01;f+=FL/20)pts.push([gx(f),gy(ext(f))]);line(pts,'#ffb000',4);
+    g.setLineDash([3,3]);line([[40,gy(xL)],[gx(FL),gy(xL)],[gx(FL),178]],'#8a93a8',1);g.setLineDash([]);
+    text(FL,gx(FL),190,'#14213d',10);text(0,40,190,'#14213d',10);text(xL,36,gy(xL)+4,'#14213d',10,'right');
+    text('limit of',gx(FL)+6,gy(xL)+14,'#c1121f',9,'left');text('proportionality',gx(FL)+6,gy(xL)+25,'#c1121f',9,'left');
+    const sc=80/xL,top=16,nat=30,P=Math.min(t/1.6,1),e=v===null?0:ext(v)*P*P*(3-2*P),end=top+nat+Math.min(e*sc,140),tgt=top+nat+X*sc;
+    rect(262,top-4,60,5,'#6d4c41');g.strokeStyle='#5b6478';g.lineWidth=2.5;g.beginPath();g.moveTo(292,top);for(let i=1;i<=12;i++)g.lineTo(292+(i%2?8:-8)*(i<12?1:0),top+(end-top)*i/12);g.stroke();
+    rect(282,end,20,16,'#1f6f4a');rect(290,end,4,16,'#ffd23f');
+    g.setLineDash([4,3]);line([[256,tgt+8],[330,tgt+8]],'#c1121f',1.5);g.setLineDash([]);text('target',330,tgt+4,'#c1121f',9,'right');
+    if(v!==null){const f=Math.min(v,1.5*FL);dot(gx(f),gy(ext(f)),4,'#d62828');if(P>=1&&v>FL)text('OVERSTRETCHED',292,200,'#c1121f',11)}},
+  fail:v=>v>F?(v>FL?'Past the limit of proportionality: the spring is permanently stretched.':'Too much force: it stretched past the target.'):"Not enough force: it didn't reach the target."}}},
+{name:'Plank Bridge',topic:'Centre of gravity & moments',unit:'N',make(){
+  let pv,Wp,We;do{pv=pick([.5,1,1.5]);Wp=pick([200,300,400,600]);We=Wp*(2-pv)/pv}while(We%10);
+  return{ans:We,story:'A 4 m uniform plank rests on a log. An elf stands on the left end to keep it level. <b>How heavy</b> must the elf be?',data:[`Plank weight ${Wp} N`,`Log ${pv} m from the left end`],
+  hint:"A uniform plank's weight acts at its centre of gravity, in the middle. Then clockwise moment = anticlockwise moment about the log.",work:`The plank's weight acts ${2-pv} m from the log. ${Wp} × ${2-pv} = W × ${pv}, so W = ${We} N`,dur:2.6,
+  frame(t,v){const k=60,px=60+pv*k,py=150,P=Math.min(t/1.8,1),net=v===null?0:Wp*(2-pv)-v*pv,ang=Math.max(-.3,Math.min(.3,net/1500))*P*P*(3-2*P),c=Math.cos(ang),sn=Math.sin(ang);
+    scene();dot(px,py+11,11,'#6d4c41');dot(px,py+11,5,'#a1887f');
+    g.save();g.translate(px,py);g.rotate(ang);rect(-pv*k,-6,4*k,7,'#8d6e63');g.restore();
+    const gx=px+(2-pv)*k*c,gy=py+(2-pv)*k*sn;dot(gx,gy-3,3,'#14213d');text('G',gx,gy-10,'#14213d',11);arrow(gx,gy+2,0,26,'#14213d',`${Wp} N`);
+    if(v!==null){const lx=-pv*k;elf(px+lx*c,py+lx*sn-20);text(`${v} N`,px+lx*c,py+lx*sn-62,'#14213d',11)}
+    if(v!==null&&P>=1)text(net===0?'LEVEL':net>0?'TIPPED OFF THE LOG':"THE ELF'S END WENT DOWN",200,30,'#14213d',15)},
+  fail:v=>v>We?"Too heavy: the elf's end went down.":'Too light: the plank tipped off the log.'}}},
+{name:'Present Throw',topic:'Momentum & recoil',unit:'m/s',make(){
+  const[me,m,vp,ve]=pick([[50,5,10,1],[60,4,15,1],[40,2,10,.5],[60,6,20,2],[50,4,25,2],[40,5,12,1.5]]);
+  return{ans:ve,story:'An elf standing on frictionless ice throws a present to Newton. Before the throw, nothing is moving. <b>How fast</b> does the elf slide backwards?',data:[`Elf ${me} kg`,`Present ${m} kg`,`Present speed ${vp} m/s`],
+  hint:'Total momentum before = 0, so afterwards the present and the elf must have equal and opposite momentum.',work:`Present: ${m} × ${vp} = ${m*vp} kg m/s. Elf: ${m*vp} ÷ ${me} = ${ve} m/s backwards`,dur:2.8,
+  frame(t,v){const p=v===null?0:Math.min(t/2.4,1),pp=m*vp,sc=100/pp;
+    scene();rect(0,160,W,8,'#d6ecfa');elf(170-p*60*(v===null?0:v/ve),150);if(p<1)rect(188+p*190,140-30*p*(1-p)*4,12,10,'#d62828');
+    panelBox(56);line([[180,14],[180,52]],'#14213d',1.5);text('momentum',16,30,'#14213d',11,'left');
+    if(v!==null){rect(180,16,pp*sc,11,'#3a86ff');text(`present ${pp}`,346,26,'#14213d',10,'right');
+      const pe=me*v,w=Math.min(pe*sc,110);rect(180-w,34,w,11,pe===pp?'#0a8754':'#d62828');text(`elf ${pe}`,16,46,'#14213d',10,'left');
+      if(p>=1)text(pe===pp?'TOTAL = 0':'TOTAL ≠ 0',346,46,pe===pp?'#0a8754':'#c1121f',12,'right')}},
+  fail:v=>v>ve?'Too fast: momentum appeared from nowhere.':'Too slow: momentum went missing. The total must stay zero.'}}},
+{name:'Icy Roof Brake',topic:'v² = u² + 2as (deceleration)',unit:'m/s²',make(){
+  const[u,d,a]=pick([[10,25,2],[20,40,5],[12,18,4],[16,32,4],[20,50,4],[15,45,2.5]]);
+  return{ans:a,story:`Newton lands on a rooftop at <b>${u} m/s</b> with exactly <b>${d} m</b> before the edge. What <b>deceleration</b> stops him right at the edge?`,data:[`Landing speed ${u} m/s`,`Roof length ${d} m`,'Final speed 0 m/s'],
+  hint:'Use v² = u² + 2as with v = 0. A deceleration is a negative acceleration.',work:`0 = ${u}² − 2 × a × ${d}, so a = ${u*u} ÷ ${2*d} = ${a} m/s²`,dur:3,
+  frame(t,v){const edge=300,P=Math.min(t/2.4,1),r=v===null?0:a/Math.max(v,.01);let x=v===null?20:20+(edge-20)*Math.min(r,1.2)*(2*P-P*P),y=165,rot=0;
+    const over=x-edge;if(over>1){x=edge+Math.min(over,35);y=165+Math.min(over,30);rot=.7}
+    scene();rect(0,168,edge+24,42,'#a8452f');for(let q=0;q<18;q++)for(let w=0;w<4;w++)rect(q*20-(w%2)*10,176+w*9,17,1.5,'#e0a898');rect(0,163,edge+24,7,'#fff');rect(edge+24,163,40,47,'#b8dcf5');
+    text(`${d} m`,160,150,'#14213d',13);car(x,y,rot);if(v!==null&&P>=1)text(Math.abs(r-1)<1e-9?'STOPPED AT THE EDGE':r>1?'OFF THE ROOF!':'STOPPED SHORT',180,30,'#14213d',16)},
+  fail:v=>v<a?'Not enough deceleration: off the roof you go.':'Too much deceleration: you stopped well short of the chimney.'}}},
+{name:'Rocket Lift-off',topic:'Resultant force with weight',unit:'N',make(){
+  const m=pick([200,300,400,500]),a=pick([2,3,5]),T=m*(10+a);
+  return{ans:T,story:`Newton straps a rocket to the sleigh to fly straight up beside a jetpack elf, who accelerates upwards at <b>${a} m/s²</b>. What <b>thrust</b> does the rocket need?`,data:[`Mass ${m} kg`,'g = 10 N/kg',`Upward acceleration ${a} m/s²`],
+  hint:'Resultant force = m × a. The thrust has to hold up the weight as well, so thrust = weight + m × a.',work:`Weight = ${m} × 10 = ${m*10} N. Resultant = ${m} × ${a} = ${m*a} N. Thrust = ${m*10} + ${m*a} = ${T} N`,dur:2.8,
+  frame(t,v){const ai=v===null?0:Math.max(0,v/m-10),tt=Math.min(t,2.4),sc=105/(.5*a*5.76),ys=Math.min(175,.5*ai*tt*tt*sc),ye=Math.min(175,v===null?0:.5*a*tt*tt*sc);
+    rect(0,0,W,H,'#b8dcf5');snow();rect(0,190,W,20,'#f4f9ff');
+    car(130,190-ys);elf(250,175-ye);text('jetpack elf',250,130-ye,'#14213d',10);
+    if(v!==null){arrow(130,152-ys,0,-26,'#c1121f',`${v} N`);arrow(130,192-ys,0,16,'#14213d',`${m*10} N`)}
+    if(v!==null&&t>=2.4)text(ai===0?'STUCK ON THE GROUND':Math.abs(ai-a)<1e-9?'SIDE BY SIDE':ai>a?'OVERTOOK THE ELF':'LEFT BEHIND',180,205,'#14213d',13)},
+  fail:v=>v<=m*10?'Thrust no bigger than the weight: you never left the ground.':v>T?'Too much thrust: you shot past the elf.':'Not enough thrust: the elf left you behind.'}}},
+{name:'Chimney Race',topic:'Average speed from a graph',unit:'m/s',make(){
+  const[V,t1,t2,t3]=pick([[20,2,6,2],[10,4,4,2],[20,4,2,4],[10,2,5,3],[20,2,4,2]]),T=t1+t2+t3,d=V*(t1/2+t2+t3/2),avg=d/T;
+  const se=q=>q<t1?.5*V/t1*q*q:q<t1+t2?.5*V*t1+V*(q-t1):(()=>{const r=Math.min(q-t1-t2,t3);return .5*V*t1+V*t2+V*r-.5*V/t3*r*r})();
+  const X=q=>40+q/T*300,Y=q=>92-q/V*62;
+  return{ans:avg,story:'A jetpack elf flies to the chimney following this graph, from rest to rest. Newton flies at one steady speed and must arrive at the same moment. <b>What average speed</b> does Newton need?',data:[`Top speed ${V} m/s`],
+  hint:'Average speed = total distance ÷ total time. The total distance is the area under the graph.',work:`Distance = ½×${t1}×${V} + ${t2}×${V} + ½×${t3}×${V} = ${d} m. Average speed = ${d} ÷ ${T} = ${avg} m/s`,dur:3.2,
+  frame(t,v){const p=v===null?0:Math.min(t/2.8,1),q=p*T,px=s=>30+260*s/d;
+    scene();panelBox(108);line([[40,16],[40,92],[345,92]],'#14213d',1.5);
+    line([[X(0),Y(0)],[X(t1),Y(V)],[X(t1+t2),Y(V)],[X(T),Y(0)]],'#ffb000',5);text(V,34,Y(V)+4,'#14213d',10,'right');
+    for(const z of[0,t1,t1+t2,T])text(z,X(z),104,'#14213d',10);text('velocity (m/s)',44,17,'#14213d',9,'left');text('time (s)',348,87,'#14213d',9,'right');
+    if(v!==null)line([[X(q),16],[X(q),92]],'#d62828',1.5);
+    rect(300,140,26,26,'#a8452f');rect(296,136,34,6,'#fff');
+    elf(Math.min(px(se(q)),345),128);car(Math.min(px(v===null?0:v*q),345),186);
+    if(v!==null&&p>=1)text(Math.abs(v-avg)<.001*avg?'ARRIVED TOGETHER':v>avg?'NEWTON WAS EARLY':'THE ELF WON',180,206,'#14213d',13)},
+  fail:v=>v>avg?'Too fast: Newton got there first and had to wait.':'Too slow: the elf beat you to the chimney.'}}}
+];
+const levels=[stunts,level2,level3];
+
+/* ---------- game flow ---------- */
+let level=0;const KEYS=['igcseBest','igcseBest2','igcseBest3'],best=[0,0,0];try{KEYS.forEach((k,i)=>best[i]=+localStorage.getItem(k)||0)}catch(e){}
+const isOpen=l=>l===0||best[l-1]>0;
+function header(){$('score').textContent=`L${level+1} · ⭐ ${total}`}
+function begin(l){level=l;idx=0;total=0;results=[];header();load()}
+function start(){
+  level=0;total=0;header();
+  draw=()=>{scene();car(180);text('SAVE CHRISTMAS, ONE STUNT AT A TIME',180,50,'#14213d',14)};draw();
+  panel.innerHTML=`<h2>Isaac Newton has borrowed Santa's sleigh</h2><p><b>Edexcel IGCSE Physics · Forces and motion.</b> Work out the number, then watch what happens. Get it right first time for 3 stars.</p><div class="data">${best.map((b,i)=>b?`<span>Level ${i+1} best: ⭐ ${b} / 21</span>`:'').join('')}</div>`+
+    levels.map((_,i)=>`<button class="wide" id="lv${i}" ${isOpen(i)?'':'disabled'}>${isOpen(i)?`Level ${i+1}`:`🔒 Level ${i+1}: finish Level ${i} first`}</button>`).join('');
+  levels.forEach((_,i)=>{$('lv'+i).onclick=()=>begin(i)});
+}
+function load(){
+  cancelAnimationFrame(raf);tries=0;const def=levels[level][idx];
+  if(def.graph)return graph();
+  stunt=def.make();draw=()=>stunt.frame(0,null);draw();
+  panel.innerHTML=`<h2>${idx+1}/7 · ${def.name}</h2><p>${stunt.story}</p><div class="data">${stunt.data.map(d=>`<span>${d}</span>`).join('')}</div>
+  <form id="f" class="row"><input id="in" inputmode="decimal" autocomplete="off" aria-label="Your answer in ${def.unit}"><span class="unit">${def.unit}</span><button id="act">Action!</button></form><div id="msg" role="status"></div><div id="extra"></div>`;
+  $('f').onsubmit=e=>{e.preventDefault();const raw=$('in').value.trim().replace(',','.'),v=Number(raw);
+    if(!raw||!isFinite(v)||v<0){$('msg').textContent='Type a number first.';return}
+    $('act').disabled=true;$('msg').textContent='';$('extra').innerHTML='';
+    animate(stunt.dur,t=>stunt.frame(t,v),()=>judge(v))};
+}
+function judge(v){
+  tries++;const ok=Math.abs(v-stunt.ans)<.001*Math.max(1,stunt.ans),m=$('msg');
+  if(ok){const s=Math.max(1,4-tries);m.className='good';m.textContent=`HO HO HO! ${'⭐'.repeat(s)}`;win(s,`<div class="hint">${stunt.work}</div>`)}
+  else{m.className='bad';m.textContent=stunt.fail(v);$('act').disabled=false;
+    $('extra').innerHTML=`<div class="hint"><b>${tries<2?'Hint':'Worked answer'}:</b> ${tries<2?stunt.hint:stunt.work+'. Type it in and run it.'}</div>`}
+}
+function win(s,extra){
+  total+=s;results.push({n:levels[level][idx].topic,s});header();
+  const f=$('f');if(f)f.querySelectorAll('input,button').forEach(e=>e.disabled=true);
+  $('extra').innerHTML=extra+`<button class="wide" id="next">${idx<6?'Next stunt →':'See results'}</button>`;
+  $('next').onclick=()=>{idx++;idx<7?load():end()};
+}
+function end(){
+  best[level]=Math.max(best[level],total,1);try{localStorage.setItem(KEYS[level],best[level])}catch(e){}
+  draw=()=>{scene();car(180);text(`⭐ ${total} / 21`,180,60,'#14213d',32)};draw();
+  const weak=results.filter(r=>r.s<3).map(r=>r.n),nxt=level+1<levels.length;
+  panel.innerHTML=`<h2>${total>=19?'Christmas is saved! 🎅':total>=14?'Most presents delivered 🎁':'Straight onto the naughty list.'}</h2><ul>${results.map(r=>`<li><span>${r.n}</span><span>${'⭐'.repeat(r.s)||'—'}</span></li>`).join('')}</ul>
+  <p>${weak.length?'<b>Revise:</b> '+weak.join(', '):'<b>Full marks. Nothing to revise.</b>'}</p>${nxt?`<button class="wide" id="up">🔓 Level ${level+2} unlocked →</button>`:''}<button class="wide" id="again">Play Level ${level+1} again (new numbers)</button><button class="wide" id="home">Main menu</button>`;
+  if(nxt)$('up').onclick=()=>begin(level+1);
+  $('again').onclick=()=>begin(level);$('home').onclick=start;
+}
+
+/* ---------- graph chase ---------- */
+let held={gas:false,brake:false};
+function graph(){
+  const top=pick([10,15]),low=5,up=top/5,down=(top-low)/5;
+  const pts=[[0,0],[1,0],[1+up,top],[1+up+3,top],[1+up+3+down,low],[12,low]];
+  const target=t=>{for(let i=1;i<pts.length;i++)if(t<=pts[i][0]){const[a,b]=pts[i-1],[c,d]=pts[i];return b+(d-b)*(t-a)/(c-a)}return low};
+  const px=t=>40+t/12*305,py=v=>135-v/20*115;let trace=[];
+  function plot(t,v,scroll,count){
+    scene(scroll);rect(8,6,344,146,'#fffffff0');
+    g.strokeStyle='#14213d';g.lineWidth=1.5;g.beginPath();g.moveTo(40,14);g.lineTo(40,135);g.lineTo(348,135);g.stroke();
+    for(const q of[0,5,10,15,20])text(q,34,py(q)+4,'#14213d',9,'right');
+    text('velocity (m/s)',44,17,'#14213d',9,'left');text('time (s)',345,148,'#14213d',9,'right');
+    g.lineWidth=8;g.strokeStyle='#ffb000';g.beginPath();pts.forEach((p,i)=>g[i?'lineTo':'moveTo'](px(p[0]),py(p[1])));g.stroke();
+    g.lineWidth=2.5;g.strokeStyle='#e63946';g.beginPath();trace.forEach((p,i)=>g[i?'lineTo':'moveTo'](px(p[0]),py(p[1])));g.stroke();
+    car(180);if(count)text(count,190,90,'#c1121f',40);
+  }
+  draw=()=>plot(0,0,0);draw();
+  panel.innerHTML=`<h2>7/7 · Present Delivery Run</h2><p>Drive so your red line follows the orange one. Hold <b>GAS</b> to accelerate, <b>BRAKE</b> to decelerate, let go for constant velocity.</p>
+  <div class="pedals"><button id="brake">BRAKE</button><button id="gas">GAS</button></div><div id="msg" role="status"></div><div id="extra"><button class="wide" id="run">Jingle the reins</button></div>`;
+  held={gas:false,brake:false};
+  for(const k of['gas','brake']){const b=$(k),set=x=>e=>{e.preventDefault();held[k]=x};b.onpointerdown=set(true);b.onpointerup=b.onpointercancel=b.onpointerleave=set(false);b.oncontextmenu=e=>e.preventDefault()}
+  $('run').onclick=()=>{
+    $('run').disabled=true;$('msg').textContent='';trace=[];let v=0,last=0,err=0,time=0,scroll=0;
+    animate(15,el=>{const t=Math.max(0,el-3),dt=t-last;last=t;
+      if(dt>0){const acc=(held.gas?5:0)-(held.brake?5:0);v=Math.max(0,Math.min(20,v+acc*dt));scroll+=v*dt*8;err+=Math.abs(v-target(t))*dt;time+=dt;trace.push([t,v])}
+      plot(t,v,scroll,el<3?String(Math.ceil(3-el)):'')},
+    ()=>{draw=()=>plot(12,v,scroll);const e=err/time,s=e<1.2?3:e<2?2:e<3?1:0,m=$('msg');
+      m.className=s?'good':'bad';m.textContent=`${s?'Matched! '+'⭐'.repeat(s):'Not close enough.'} Average error ${e.toFixed(1)} m/s`;
+      const retry=`<button class="wide" id="run2">Try again</button>`;
+      const recap=`<div class="hint">Slope up = accelerating. Flat = constant velocity. Slope down = decelerating. The area under the line = distance travelled.</div>`;
+      if(!s&&tries<1){tries++;$('extra').innerHTML=recap+retry;$('run2').onclick=graph2}else win(s,recap)});
+  };
+  function graph2(){const n=tries;graph();tries=n}
+}
+addEventListener('keydown',e=>{if(e.key==='ArrowRight'){held.gas=true;if($('gas'))e.preventDefault()}if(e.key==='ArrowLeft'){held.brake=true;if($('brake'))e.preventDefault()}});
+addEventListener('keyup',e=>{if(e.key==='ArrowRight')held.gas=false;if(e.key==='ArrowLeft')held.brake=false});
+addEventListener('resize',size);
+size();start();size();
+if(!still)(function drift(){draw();requestAnimationFrame(drift)})();
+</script>
+</body>
+</html>
