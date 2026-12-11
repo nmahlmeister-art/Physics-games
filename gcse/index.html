@@ -1,0 +1,38 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>GCSE · Physics games</title>
+<style>
+:root{--bg:#06182b;--surface:#0d2b47;--line:#1d4c76;--text:#e9f5ff;--muted:#93b3cd;--wave:#3ee0d0}
+*{box-sizing:border-box}
+html,body{margin:0;background:var(--bg);color:var(--text);font:16px/1.45 "DM Sans",system-ui,-apple-system,"Segoe UI",sans-serif}
+main{max-width:600px;margin:0 auto;padding:max(28px,env(safe-area-inset-top)) 18px 40px}
+h1{font:800 2rem/1.1 Syne,"DM Sans",system-ui,sans-serif;margin:0 0 6px}
+h2{font:800 1.3rem/1.2 Syne,"DM Sans",system-ui,sans-serif;margin:28px 0 10px}
+h2 a{color:var(--text);text-decoration:none}h2 a:hover{color:var(--wave)}
+p{color:var(--muted);margin:0 0 20px}
+.back{display:inline-block;color:var(--muted);margin-bottom:16px;text-decoration:none}.back:hover{color:var(--wave)}
+.games{display:grid;gap:10px;padding:0;margin:0;list-style:none}
+a.game{display:grid;gap:2px;padding:16px 18px;color:var(--text);text-decoration:none;background:var(--surface);border:1.5px solid var(--line);border-radius:14px}
+a.game:hover,a.game:focus-visible{border-color:var(--wave)}
+.name{font:800 1.15rem Syne,"DM Sans",system-ui,sans-serif}
+.sub{color:var(--muted);font-size:.9rem}
+.empty{color:var(--muted);font-style:italic}
+</style>
+</head>
+<body>
+<main>
+  <a class="back" href="../">← All physics games</a>
+  <h1>GCSE</h1>
+  <p>Edexcel IGCSE Physics</p>
+  <ul class="games">
+    <li><a class="game" href="wave-rider/"><span class="name">Wave Rider</span><span class="sub">Waves: wave properties, the EM spectrum, light and sound</span></a></li>
+    <li><a class="game" href="blackout/"><span class="name">Blackout</span><span class="sub">Electricity: circuits, charge and voltage, mains and power, static</span></a></li>
+    <li><a class="game" href="blackout-christmas/"><span class="name">Christmas Blackout</span><span class="sub">Electricity again, in a snowy mountain village. Same questions, plus a few Christmas ones</span></a></li>
+    <li><a class="game" href="newtons-sleigh/"><span class="name">Newton&#x27;s Sleigh</span><span class="sub">Forces and motion, three levels: equations of motion, momentum, moments, Hooke&#x27;s law</span></a></li>
+  </ul>
+</main>
+</body>
+</html>
